@@ -40,14 +40,14 @@ def _month_end(year: int, month: int) -> datetime.date:
 
 
 def _explicit_date(text: str, base: datetime.date) -> datetime.date | None:
-    m = re.search(r"(?:(\d{4})[-/年])?(\d{1,2})[-/月](\d{1,2})日?", text)
+    m = re.fullmatch(r"(?:(\d{4})[-/年])?(\d{1,2})[-/月](\d{1,2})日?", text)
     if not m:
         return None
     month, day = int(m.group(2)), int(m.group(3))
     try:
         if m.group(1):
             return datetime.date(int(m.group(1)), month, day)
-        # 年省略: 基準日の年。基準日より2ヶ月以上過去になる場合は翌年と解釈する
+        # 年省略: 基準日の年。基準日より60日を超えて過去になる場合は翌年と解釈する
         candidate = datetime.date(base.year, month, day)
         if (base - candidate).days > 60:
             candidate = datetime.date(base.year + 1, month, day)
@@ -58,57 +58,44 @@ def _explicit_date(text: str, base: datetime.date) -> datetime.date | None:
 
 def resolve(base_str: str, text: str) -> str:
     base = datetime.date.fromisoformat(base_str)
-    text = _normalize(text)
-
-    # 曖昧表現は換算しない（ガードレールの本体）
-    if re.search(r"なるべく|できるだけ|早め|近日|追って|目処|めど|頃|ごろ|あたり|以降|未定", text):
+    # 文全体から一部だけを拾わず、抽出済みの単独の期日表現を検証する。
+    text = re.sub(r"(?:までに?|締切)$", "", _normalize(text)).strip()
+    try:
+        return _resolve_date(base, text).isoformat()
+    except (ValueError, OverflowError):
         return "UNRESOLVED"
 
+
+def _resolve_date(base: datetime.date, text: str) -> datetime.date:
     explicit = _explicit_date(text, base)
     if explicit:
-        return explicit.isoformat()
+        return explicit
 
-    if re.search(r"本日|今日", text):
-        return base.isoformat()
-    if "明後日" in text:
-        return (base + datetime.timedelta(days=2)).isoformat()
-    if "明日" in text:
-        return (base + datetime.timedelta(days=1)).isoformat()
+    days = {"本日": 0, "今日": 0, "明日": 1, "明後日": 2}
+    if text in days:
+        return base + datetime.timedelta(days=days[text])
 
-    m = re.search(r"(\d+)営業日", text)
-    if m:  # 営業日: 土日のみ考慮（祝日は環境依存のため扱わない → 保守的にUNRESOLVED）
-        return "UNRESOLVED"
-    m = re.search(r"(\d+)日後", text)
+    m = re.fullmatch(r"(\d+)(日|週間)後", text)
     if m:
-        return (base + datetime.timedelta(days=int(m.group(1)))).isoformat()
-    m = re.search(r"(\d+)週間後", text)
-    if m:
-        return (base + datetime.timedelta(weeks=int(m.group(1)))).isoformat()
+        return base + datetime.timedelta(days=int(m[1]) * (7 if m[2] == "週間" else 1))
 
-    m = re.search(r"(今週|来週|再来週)の?([月火水木金土日])曜", text)
+    m = re.fullmatch(r"(今週|来週|再来週)の?([月火水木金土日])曜", text)
     if m:
-        weeks = {"今週": 0, "来週": 1, "再来週": 2}[m.group(1)]
-        return _next_weekday(base, WEEKDAYS[m.group(2)], weeks).isoformat()
+        weeks = {"今週": 0, "来週": 1, "再来週": 2}[m[1]]
+        return _next_weekday(base, WEEKDAYS[m[2]], weeks)
 
-    if re.search(r"今月末|月末まで", text) or text == "月末":
-        return _month_end(base.year, base.month).isoformat()
-    if "来月末" in text:
-        y, mo = (base.year + 1, 1) if base.month == 12 else (base.year, base.month + 1)
-        return _month_end(y, mo).isoformat()
-    m = re.search(r"来月(\d{1,2})日", text)
+    if text in {"月末", "今月末"}:
+        return _month_end(base.year, base.month)
+    m = re.fullmatch(r"来月(?:末|の?(\d{1,2})日)", text)
     if m:
-        y, mo = (base.year + 1, 1) if base.month == 12 else (base.year, base.month + 1)
-        try:
-            return datetime.date(y, mo, int(m.group(1))).isoformat()
-        except ValueError:
-            return "UNRESOLVED"
-    if re.search(r"今年度末|年度末", text):  # 日本の年度: 3月末
-        year = base.year if base.month <= 3 else base.year + 1
-        return datetime.date(year, 3, 31).isoformat()
-    if "年末" in text:
-        return datetime.date(base.year, 12, 31).isoformat()
-
-    return "UNRESOLVED"
+        year, month = (base.year + 1, 1) if base.month == 12 else (base.year, base.month + 1)
+        return datetime.date(year, month, int(m[1])) if m[1] else _month_end(year, month)
+    if text in {"今年度末", "年度末", "来年度末"}:
+        year = base.year + int(base.month > 3) + int(text == "来年度末")
+        return datetime.date(year, 3, 31)
+    if text in {"年末", "今年末", "来年末"}:
+        return datetime.date(base.year + int(text == "来年末"), 12, 31)
+    raise ValueError("期日を一意に特定できません")
 
 
 def main() -> None:

@@ -36,3 +36,25 @@ def test_relative_days_months():
 def test_unresolved_guardrail():
     for expr in ["なるべく早く", "近日中", "今月中を目処", "月末頃", "追って連絡", "3営業日以内"]:
         assert rd.resolve("2026-04-01", expr) == "UNRESOLVED", expr
+
+
+def test_qualified_deadlines():
+    assert rd.resolve("2026-04-01", "来月末まで") == "2026-05-31"
+    assert rd.resolve("2028-01-31", "来月末までに") == "2028-02-29"
+    assert rd.resolve("2026-04-01", "来年度末") == "2028-03-31"
+    assert rd.resolve("2026-04-01", "来年末") == "2027-12-31"
+    assert rd.resolve("2026-04-01", "２０２６年４月２日まで") == "2026-04-02"
+
+
+def test_no_partial_match():
+    for text in [
+        "明日または来週金曜",
+        "来月末以降",
+        "2026年4月1日から3営業日後",
+        "4月31日",
+        "来月31日",
+        "2026年2月29日",
+        "明日までではない",
+        "999999999999日後",
+    ]:
+        assert rd.resolve("2026-01-01", text) == "UNRESOLVED", text
