@@ -58,3 +58,18 @@ def test_no_partial_match():
         "999999999999日後",
     ]:
         assert rd.resolve("2026-01-01", text) == "UNRESOLVED", text
+
+
+def test_range_is_not_a_date():
+    for expr in ("3-5日", "３-５日まで", "3-5", "3～5日", "3月5日から7日"):
+        assert rd.resolve("2026-01-01", expr) == "UNRESOLVED"
+    for expr in ("2026-03-05", "3/5", "3月5日"):
+        assert rd.resolve("2026-01-01", expr) == "2026-03-05"
+
+
+def test_leap_date_with_omitted_year():
+    assert rd.resolve("2027-12-01", "2月29日まで") == "2028-02-29"
+    assert rd.resolve("2027-01-01", "2月29日") == "UNRESOLVED"
+    assert rd.resolve("2027-12-01", "2027年2月29日") == "UNRESOLVED"
+    assert rd.resolve("2028-12-01", "2月29日") == "UNRESOLVED"
+    assert rd.resolve("2028-04-29", "2月29日") == "2028-02-29"

@@ -57,3 +57,5 @@ git clone https://github.com/tokimoa/jitsumu-skills.git
 - [jitsumu-metrics](https://github.com/tokimoa/jitsumu-metrics) で同じ案件を繰り返したときの合格率を測る。
 
 [MIT License](LICENSE) · [開発とテスト](AGENTS.md)
+
+[期日を誤って確定した 2 例](docs/examples.md#期日を誤って確定した-2-例) · [3 プロジェクトの失敗事例集](https://github.com/tokimoa/jitsumu-foundry/blob/main/docs/failures.md)

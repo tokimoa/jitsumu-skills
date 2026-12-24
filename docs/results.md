@@ -46,3 +46,7 @@ Gemma の修正案 8 件は、両条件とも禁止語の残留がありませ�
 議事録と規程 QA は各条件 1 回の過去記録で、非公開の問題を使っています。ここから全問を再現することはできません。n=6 などの小標本や自動採点の揺れに注意してください。広告は [案件別の採点記録](https://github.com/tokimoa/jitsumu-foundry/blob/main/measurements/ad_review.jsonl) を公開しています。稟議とメールのモデル評価は未実施です。
 
 [6 種類のスキルに戻る](../README.md)
+
+## 検証できる範囲
+
+広告の比較表は [Foundry の採点仕様 v1 の固定記録](https://github.com/tokimoa/jitsumu-foundry/blob/502e6bd8998354a927a04c2468dff957a7d426c2/measurements/ad_review.jsonl) を tests/data に同梱し、CI で再集計しています。議事録と規程 QA の過去実測には公開された案件別データがなく、この検証の対象外です。

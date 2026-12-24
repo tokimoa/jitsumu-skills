@@ -40,20 +40,25 @@ def _month_end(year: int, month: int) -> datetime.date:
 
 
 def _explicit_date(text: str, base: datetime.date) -> datetime.date | None:
-    m = re.fullmatch(r"(?:(\d{4})[-/年])?(\d{1,2})[-/月](\d{1,2})日?", text)
+    # 年なしのハイフンは期間とも読める。「3-5日」を 3 月 5 日と決めない。
+    m = (
+        re.fullmatch(r"(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日", text)
+        or re.fullmatch(r"(?:(\d{4})/)?(\d{1,2})/(\d{1,2})", text)
+        or re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", text)
+    )
     if not m:
         return None
-    month, day = int(m.group(2)), int(m.group(3))
-    try:
-        if m.group(1):
-            return datetime.date(int(m.group(1)), month, day)
-        # 年省略: 基準日の年。基準日より60日を超えて過去になる場合は翌年と解釈する
-        candidate = datetime.date(base.year, month, day)
-        if (base - candidate).days > 60:
-            candidate = datetime.date(base.year + 1, month, day)
-        return candidate
-    except ValueError:
-        return None
+    month, day = int(m[2]), int(m[3])
+    if m[1]:
+        return datetime.date(int(m[1]), month, day)
+    # 60 日前の境界と月日で比較してから、選んだ年で実在日を検証する。
+    # 平年の 2/29 を先に構築すると、翌年が閏年でも失敗する。
+    year = base.year
+    if base.timetuple().tm_yday > 60:
+        cutoff = base - datetime.timedelta(days=60)
+        if (month, day) < (cutoff.month, cutoff.day):
+            year += 1
+    return datetime.date(year, month, day)
 
 
 def resolve(base_str: str, text: str) -> str:
